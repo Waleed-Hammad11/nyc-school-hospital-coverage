@@ -1,0 +1,18 @@
+{
+  "total_population": 8804190,
+  "schools": 3391,
+  "hospitals": 116,
+  "walk_radius_m": 1200,
+  "coverage_pct_schools": 99.89,
+  "coverage_pct_hospitals": 45.47,
+  "coverage_pct_any": 99.89,
+  "coverage_pct_both": 45.47,
+  "underserved_population": 9627,
+  "underserved_tracts": 20,
+  "tracts": 2324,
+  "proposed_site_new_covered_pop": 4456,
+  "proposed_site_lat_lon": [
+    40.560615,
+    -73.913584
+  ]
+}
