@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import matplotlib
 matplotlib.use("Agg")
@@ -27,10 +28,10 @@ MAPS = [("01_facilities.png", "Figure 2. Schools and hospitals in the study area
         ("03_coverage.png", "Figure 4. Census tracts coloured by the services they can reach."),
         ("04_underserved.png", "Figure 5. Underserved tracts: no school and no hospital within walking reach."),
         ("05_proposed_site.png", "Figure 6. Proposed location of one new facility (star) and the area it would serve.")]
-BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"]
+BROWSERS = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
 
 
 def b64(path):
@@ -56,12 +57,12 @@ def main():
     b2 = ax.bar([i + 0.2 for i in x], lin, 0.4, label="Straight-line circles (simplification)", color="#b8c7d9")
     for bars in (b1, b2):
         for b in bars:
-            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{b.get_height():.1f}%", ha="center", fontsize=9)
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{b.get_height():.2f}%", ha="center", fontsize=9)
     ax.set_xticks(list(x))
     ax.set_xticklabels(labels)
     ax.set_ylim(0, 112)
     ax.set_ylabel("% of population covered")
-    ax.legend(loc="upper right", fontsize=8)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=2, fontsize=8, frameon=False)
     ax.spines[["top", "right"]].set_visible(False)
     chart = OUT / "chart_coverage.png"
     fig.savefig(chart, dpi=150, bbox_inches="tight")
@@ -76,9 +77,9 @@ def main():
     lat, lon = S.get("proposed_site_lat_lon", (None, None))
     if lat is not None:
         site = (f"<p>The best single location is in census tract <b>{S['proposed_site_tract']}</b> "
-                f"(latitude {lat}, longitude {lon}). A facility there would give about "
-                f"<b>{S['proposed_site_new_covered_pop']:,}</b> currently underserved residents access within "
-                f"{S['walk_radius_m']} m of walking (Figure 6).</p>")
+                f"(latitude {lat}, longitude {lon}). The model estimates that a facility there would serve "
+                f"<b>{S['proposed_site_new_covered_pop']:,}</b> residents of tracts currently classified "
+                f"as underserved (Figure 6).</p>")
     else:
         site = "<p>Every tract can reach at least one service, so no new location is proposed.</p>"
     under_pct = S["underserved_population"] / pop * 100 if pop else 0
@@ -112,7 +113,7 @@ because complete official data are available.</p>
 <tr><td>Hospitals</td><td>OpenStreetMap (amenity=hospital)</td><td>{C['hospitals_after']:,} (of {C['hospitals_before']:,} downloaded)</td></tr>
 <tr><td>Boundaries</td><td>US Census Bureau, TIGER/Line cartographic tracts 2022</td><td>{C['tracts']:,} tracts</td></tr>
 <tr><td>Population</td><td>2020 Census, NYC Department of City Planning</td><td>{pop:,} residents</td></tr>
-<tr><td>Roads</td><td>US Census Bureau, TIGER/Line edges 2022 (walkable streets only)</td><td>{C['road_segments']:,} street segments</td></tr></table>
+<tr><td>Roads</td><td>US Census Bureau, TIGER/Line edges 2022, filtered by road class</td><td>{C['road_segments']:,} street segments</td></tr></table>
 <p>The population total equals the official 2020 census figure for New York City.</p>
 
 <h2>3. Method</h2>
@@ -138,8 +139,8 @@ whose street-based access area contains the most underserved residents is propos
 <tr><td>Both services</td><td>{S['coverage_pct_both']}%</td></tr>
 <tr><td>Underserved tracts</td><td>{S['underserved_tracts']:,} of {S['tracts']:,}</td></tr>
 <tr><td>Underserved population</td><td>{S['underserved_population']:,} ({under_pct:.1f}% of residents)</td></tr></table>
-<div class="key">Only <b>{S['coverage_pct_hospitals']}%</b> of residents can walk to a hospital within about 15 minutes,
-compared with <b>{S['coverage_pct_schools']}%</b> for a school. Hospital access is the main gap.</div>
+<div class="key">An estimated <b>{S['coverage_pct_hospitals']}%</b> of residents live in tracts classified as having
+walking access to a hospital, compared with <b>{S['coverage_pct_schools']}%</b> for a school.</div>
 {fig_html(*MAPS[0])}{fig_html(*MAPS[1])}{fig_html(*MAPS[2])}{fig_html(*MAPS[3])}
 
 <h2>5. Proposed location for a new facility</h2>
@@ -155,20 +156,19 @@ the real street layout, so they overstate coverage.</p>
 
 <h2>7. Limitations</h2>
 <ul>
-<li>OpenStreetMap is volunteer-maintained: some facilities may be missing or tagged differently, and
-amenity=school also includes private schools and nurseries.</li>
+<li>OpenStreetMap is volunteer-maintained: some facilities may be missing or tagged differently.</li>
 <li>Facilities are counted equally; capacity (beds, students) is not considered.</li>
 <li>A tract is judged by its centroid; large tracts are approximated.</li>
 <li>Walking distance is measured along the streets without considering slopes, crossings or barriers other than
 the street layout; highways and ramps are excluded from the network.</li>
-<li>Boundaries and population are from 2020; facility locations are current OpenStreetMap data.</li>
+<li>The analysis combines 2022 boundaries and streets, 2020 population, and an archived OpenStreetMap facility snapshot.</li>
 <li>One new facility is proposed; land price and availability are not considered.</li></ul>
 
 <h2>8. Conclusion</h2>
-<p>Almost every New Yorker lives near a school, but hospital access is limited: {S['coverage_pct_hospitals']}% of
-residents can reach one on foot within about 15 minutes. {S['underserved_population']:,} residents in
-{S['underserved_tracts']:,} tracts reach neither a school nor a hospital. A new facility at the proposed location
-would improve access for about {S.get('proposed_site_new_covered_pop', 0):,} of them.</p>
+<p>Under the street-network model, {S['underserved_population']:,} people live in the
+{S['underserved_tracts']:,} tracts classified as having walking access to neither service.
+The highest-scoring site could improve access for about {S.get('proposed_site_new_covered_pop', 0):,} of them.</p>
+<p>Facility data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL).</p>
 </body></html>"""
 
     html_path = OUT / "report.html"
@@ -179,9 +179,10 @@ would improve access for about {S.get('proposed_site_new_covered_pop', 0):,} of 
         return
     pdf = OUT / "report.pdf"
     pdf.unlink(missing_ok=True)
-    subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    "--virtual-time-budget=20000", f"--print-to-pdf={pdf}", html_path.as_uri()],
-                   check=False, timeout=180)
+    with TemporaryDirectory(prefix="coverage-report-", ignore_cleanup_errors=True) as profile:
+        subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                        f"--user-data-dir={profile}", f"--print-to-pdf={pdf}", html_path.as_uri()],
+                       check=False, timeout=180)
     print(f"Saved {pdf}" if pdf.exists() else f"PDF failed; open {html_path} and print to PDF.")
 
 

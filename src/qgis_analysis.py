@@ -3,7 +3,7 @@ School & Hospital Coverage Analysis in QGIS (PyQGIS)
 ====================================================
 Run it INSIDE QGIS:
     Plugins > Python Console > "Show Editor" > "Open Script..." > this file > Run
-It takes roughly 5-20 minutes (QGIS may look frozen: watch the Python Console).
+The school service areas can take a long time; progress is printed in the console.
 
 Steps (they follow the project brief):
   1. Load      schools, hospitals, tracts (with population) and the road network
@@ -21,10 +21,11 @@ from pathlib import Path
 
 import processing
 from qgis.core import (
-    QgsCategorizedSymbolRenderer, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
+    QgsBasicNumericFormat, QgsCategorizedSymbolRenderer, QgsCoordinateReferenceSystem, QgsCoordinateTransform,
     QgsFeature, QgsField, QgsGeometry, QgsLayoutExporter, QgsLayoutItemLabel,
-    QgsLayoutItemLegend, QgsLayoutItemMap, QgsLayoutPoint, QgsMarkerSymbol, QgsPointXY,
-    QgsPrintLayout, QgsProject, QgsRasterLayer, QgsRendererCategory, QgsSingleSymbolRenderer,
+    QgsLayoutItemLegend, QgsLayoutItemMap, QgsLayoutItemScaleBar, QgsLayoutPoint,
+    QgsLegendStyle, QgsMarkerSymbol, QgsPointXY, QgsPrintLayout, QgsProject,
+    QgsRasterLayer, QgsReferencedRectangle, QgsRendererCategory, QgsSingleSymbolRenderer,
     QgsSymbol, QgsUnitTypes, QgsVectorLayer, QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QRectF, QVariant
@@ -35,7 +36,7 @@ CRS_METRIC = "EPSG:32618"   # UTM 18N (New York). Everything is analysed in metr
 WALK_RADIUS_M = 1200        # ~15 minutes on foot: distance ALONG THE STREETS
 ACCESS_BUFFER_M = 100       # a tract counts as reachable if its centroid is within 100 m of a reachable street
 N_CANDIDATES = 40           # new-facility candidates: centroids of the N biggest underserved tracts
-BATCH = 120                 # facilities per network run (keeps memory low)
+SCHOOL_BATCHES = 6          # same interleaved groups as the published run
 POP_FIELD = "pop"
 try:                        # when run from a file
     ROOT = Path(__file__).resolve().parent.parent
@@ -150,14 +151,15 @@ def network_area(start_points):
     return QgsGeometry.unaryUnion([f.geometry() for f in buf.getFeatures()])
 
 
-def access_area(points, label):
+def access_area(points, label, batches=1):
     feats = list(points.getFeatures())
+    batches = min(batches, len(feats))
     pieces = []
-    for i in range(0, len(feats), BATCH):
-        g = network_area(mem_points(feats[i:i + BATCH], label))
+    for index in range(batches):
+        g = network_area(mem_points(feats[index::batches], label))
         if g is not None:
             pieces.append(g)
-        log(f"   {label}: {min(i + BATCH, len(feats))}/{len(feats)} facilities done")
+        log(f"   {label}: batch {index + 1}/{batches} done")
     return to_multi(QgsGeometry.unaryUnion(pieces))
 
 
@@ -174,7 +176,7 @@ def mem_poly_layer(name, geom, **attrs):
 
 
 log("3. access areas on the street network (the slow step)")
-school_area = access_area(schools, "schools")
+school_area = access_area(schools, "schools", SCHOOL_BATCHES)
 hosp_area = access_area(hospitals, "hospitals")
 
 # sanity check: the same analysis with straight-line circles
@@ -334,7 +336,7 @@ L["cov"] = categorized(from_gpkg("tracts_coverage", "Coverage status (street net
     "both": ("#8e44ad", "Covered by both"), "school": ("#2e86c1", "Schools only"),
     "hospital": ("#e74c3c", "Hospitals only"), "under": ("#f39c12", "Not covered")})
 L["gaps"] = categorized(from_gpkg("tracts_coverage", "Underserved tracts"), {
-    "under": ("#e67e22", "Underserved (no school or hospital within reach)")})
+    "under": ("#e67e22", "Neither service")})
 L["acc_s"] = single(from_gpkg("access_schools", "Access area: schools"), fill("#2e86c1", 110, "#1f4e79", 0.2))
 L["acc_h"] = single(from_gpkg("access_hospitals", "Access area: hospitals"), fill("#e74c3c", 110, "#7b241c", 0.2))
 L["schools"] = single(from_gpkg("schools", "Schools"), dots("#2e86c1", 1.2))
@@ -365,41 +367,71 @@ root.findLayer(osm.id()).setItemVisibilityChecked(False)
 # ---- maps ----------------------------------------------------------------------------
 extent = L["base"].extent()
 extent.scale(1.04)
+project.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(extent, CRS))
 
 
 def export_map(filename, title, layers, legend_layers):
-    layers = [x for x in layers if x is not None]
     layout = QgsPrintLayout(project)
     layout.initializeDefaults()                                          # A4 landscape
+    layout.setName(title)
     m = QgsLayoutItemMap(layout)
-    m.attemptSetSceneRect(QRectF(8, 22, 200, 178))
+    m.attemptSetSceneRect(QRectF(8, 22, 200, 175))
     m.setFrameEnabled(True)
     m.setCrs(CRS)
-    m.setLayers(layers)
+    m.setLayers([layer for layer in layers if layer is not None])
     m.setKeepLayerSet(True)
     m.zoomToExtent(extent)
     layout.addLayoutItem(m)
 
-    t = QgsLayoutItemLabel(layout)
-    t.setText(title)
-    t.setFont(QFont("Arial", 18, QFont.Bold))
-    t.adjustSizeToText()
-    t.attemptMove(QgsLayoutPoint(8, 8, QgsUnitTypes.LayoutMillimeters))
-    layout.addLayoutItem(t)
+    heading = QgsLayoutItemLabel(layout)
+    heading.setText(title)
+    heading.setFont(QFont("Arial", 18, QFont.Bold))
+    heading.adjustSizeToText()
+    heading.attemptMove(QgsLayoutPoint(8, 7))
+    layout.addLayoutItem(heading)
 
     lg = QgsLayoutItemLegend(layout)
     lg.setLinkedMap(m)
+    lg.setTitle("Map key")
     lg.setAutoUpdateModel(False)
+    for style in (QgsLegendStyle.Group, QgsLegendStyle.Subgroup, QgsLegendStyle.SymbolLabel):
+        lg.setStyleFont(style, QFont("Arial", 10))
     lg.model().rootGroup().clear()
     for lyr in legend_layers:
         if lyr is not None:
             lg.model().rootGroup().addLayer(lyr)
-    lg.attemptMove(QgsLayoutPoint(212, 22, QgsUnitTypes.LayoutMillimeters))
+    lg.attemptMove(QgsLayoutPoint(212, 22))
     layout.addLayoutItem(lg)
+
+    scale = QgsLayoutItemScaleBar(layout)
+    scale.setStyle("Single Box")
+    scale.setLinkedMap(m)
+    scale.setUnits(QgsUnitTypes.DistanceKilometers)
+    scale.setUnitsPerSegment(2)
+    scale.setNumberOfSegments(2)
+    scale.setNumberOfSegmentsLeft(0)
+    scale.setUnitLabel("km")
+    scale_labels = QgsBasicNumericFormat()
+    scale_labels.setNumberDecimalPlaces(0)
+    scale_labels.setShowTrailingZeros(False)
+    scale.setNumericFormat(scale_labels)
+    scale.attemptMove(QgsLayoutPoint(212, 180))
+    layout.addLayoutItem(scale)
+
+    sources = QgsLayoutItemLabel(layout)
+    sources.setText("New York City  |  OpenStreetMap contributors (ODbL)  |  NYC Planning / 2020 Census  |  "
+                    "2022 U.S. Census boundaries and TIGER/Line")
+    sources.setFont(QFont("Arial", 8))
+    sources.adjustSizeToText()
+    sources.attemptMove(QgsLayoutPoint(8, 199))
+    layout.addLayoutItem(sources)
 
     settings = QgsLayoutExporter.ImageExportSettings()
     settings.dpi = 150
-    QgsLayoutExporter(layout).exportToImage(str(OUT / filename), settings)
+    settings.exportMetadata = False
+    if QgsLayoutExporter(layout).exportToImage(str(OUT / filename), settings) != QgsLayoutExporter.Success:
+        raise RuntimeError(f"Could not export {filename}")
+    project.layoutManager().addLayout(layout)
     log(f"   map saved: {filename}")
 
 
@@ -409,15 +441,16 @@ export_map("01_facilities.png", "Schools and hospitals", [L["schools"], L["hospi
 export_map("02_access_areas.png", f"Access areas: {WALK_RADIUS_M} m along the streets",
            [L["hospitals"], L["schools"], L["acc_h"], L["acc_s"], L["base"]],
            [L["acc_s"], L["acc_h"], L["schools"], L["hospitals"]])
-export_map("03_coverage.png", "Population coverage by service", [L["hospitals"], L["schools"], L["cov"]], [L["cov"]])
-export_map("04_underserved.png", "Underserved areas", [L["hospitals"], L["schools"], L["gaps"], L["base"]],
-           [L["gaps"], L["schools"], L["hospitals"]])
+export_map("03_coverage.png", "Walking access by census tract", [L["cov"]], [L["cov"]])
+export_map("04_underserved.png", "Tracts without walking access to either service", [L["gaps"], L["base"]],
+           [L["gaps"]])
 export_map("05_proposed_site.png", "Proposed location for a new facility",
-           [L["prop"], L["prop_area"], L["hospitals"], L["schools"], L["gaps"], L["base"]],
+           [L["prop"], L["prop_area"], L["gaps"], L["base"]],
            [L["prop"], L["prop_area"], L["gaps"]])
 
 qgz = OUT / "coverage_analysis.qgz"
-project.write(str(qgz))
+if not project.write(str(qgz)):
+    raise RuntimeError(f"Could not save {qgz}")
 log(f"DONE. Project: {qgz}")
 log("Next, in a normal terminal:  python src/make_report.py")
 print(json.dumps(summary, indent=2, ensure_ascii=False))

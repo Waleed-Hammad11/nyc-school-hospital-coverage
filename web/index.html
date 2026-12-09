@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>School &amp; Hospital Coverage Analysis</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; font-family: "Segoe UI", system-ui, Arial, sans-serif; color: #1f2933; background: #eef2f7; }
+  aside { width: 380px; display: flex; flex-direction: column; background: #eef2f7; border-right: 1px solid #d5dde7; box-shadow: 2px 0 12px rgba(31,78,121,.08); z-index: 2; }
+  .head { display: flex; gap: 12px; align-items: center; padding: 16px 18px; background: linear-gradient(135deg,#1f4e79,#2e86c1); color: #fff; }
+  .logo { width: 42px; height: 42px; flex: none; border-radius: 12px; background: rgba(255,255,255,.18); display: grid; place-items: center; font-size: 22px; }
+  .head h1 { font-size: 1.1rem; margin: 0 0 2px; }
+  .head p { margin: 0; font-size: .78rem; color: #d6e6f5; min-height: 0; }
+  .scroll { flex: 1; overflow-y: auto; padding: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(31,78,121,.10); }
+  .card h3 { display: flex; align-items: center; gap: 8px; font-size: .95rem; color: #1f4e79; margin: 0 0 10px; }
+  .step { font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: #2e86c1; color: #fff; font-size: .78rem; font-weight: 700; display: grid; place-items: center; flex: none; }
+  label { display: block; font-size: .9rem; margin: 8px 0; }
+  .drop { position: relative; display: flex; align-items: center; gap: 10px; border: 1.5px dashed #b8c7d9; border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #f7fafc; transition: .15s; }
+  .drop:hover { border-color: #2e86c1; background: #eef6fc; }
+  .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .drop .ico { font-size: 1.2rem; }
+  .drop b { display: block; font-size: .85rem; color: #1f4e79; }
+  .drop small { display: block; color: #5f6b7a; font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 250px; }
+  .drop.ok { border-style: solid; border-color: #27ae60; background: #effaf3; }
+  .drop.ok .ico::before { content: "\2713"; color: #27ae60; font-weight: 700; }
+  .drop.ok .ico span { display: none; }
+  .badge { background: #e6edf5; color: #1f4e79; border-radius: 999px; padding: 2px 10px; font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: #2e86c1; }
+  .check { display: flex; align-items: center; gap: 8px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer; background: #e6edf5; color: #1f4e79; margin: 4px 0; transition: .15s; }
+  button:hover { filter: brightness(.96); }
+  button.primary { background: #2e86c1; color: #fff; width: 100%; font-weight: 700; padding: 12px; }
+  button.ghost { width: 100%; background: transparent; border: 1px solid #2e86c1; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.loading { position: relative; }
+  button.loading::after { content: ""; width: 14px; height: 14px; margin-left: 8px; display: inline-block; vertical-align: -2px; border: 2px solid #fff; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .runbar { padding: 10px 14px 12px; background: #fff; border-top: 1px solid #d5dde7; box-shadow: 0 -4px 12px rgba(31,78,121,.08); }
+  .runbar button { margin: 0; }
+  .muted { color: #5f6b7a; font-size: .82rem; min-height: 1.2em; }
+  .runbar .muted { margin-top: 6px; text-align: center; }
+  .status-err { color: #c0392b; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { background: #f7fafc; border-radius: 10px; padding: 12px 8px; text-align: center; border-top: 3px solid #2e86c1; }
+  .kpi b { display: block; font-size: 1.45rem; line-height: 1.2; color: #1f4e79; }
+  .kpi span { font-size: .78rem; color: #5f6b7a; }
+  .kpi.warn { border-top-color: #e67e22; }
+  .kpi.warn b { color: #e67e22; }
+  .bar { display: grid; grid-template-columns: 82px 1fr 48px; align-items: center; gap: 8px; font-size: .85rem; margin: 8px 0; }
+  .track { background: #e6edf5; border-radius: 6px; height: 12px; overflow: hidden; }
+  .track div { height: 100%; border-radius: 6px; }
+  main { flex: 1; position: relative; }
+  #map { position: absolute; inset: 0; }
+  .legend-card { position: absolute; right: 12px; bottom: 24px; z-index: 1000; background: rgba(255,255,255,.95); border-radius: 10px; padding: 10px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.2); font-size: .82rem; }
+  .legend-card h4 { margin: 0 0 6px; color: #1f4e79; font-size: .85rem; }
+  .legend-card div { margin: 3px 0; }
+  .legend-card span { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+  .star { font-size: 28px; color: green; text-shadow: 0 0 3px #fff; text-align: center; line-height: 30px; }
+</style>
+</head>
+<body>
+
+<aside>
+  <header class="head">
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="#fff"/></svg></div>
+    <div><h1>Service Coverage Analysis</h1><p>Runs analysis.py through the local server</p></div>
+  </header>
+
+  <div class="scroll">
+    <section class="card">
+      <h3><i class="step">1</i> Data</h3>
+      <button id="demoBtn" class="ghost">Load project data</button>
+      <label class="drop" id="schoolsFileDrop"><span class="ico"><span>&#128196;</span></span>
+      <div><b>Schools</b><small>CSV with name, lat, lon</small></div>
+      <input type="file" id="schoolsFile" accept=".csv"></label>
+      <label class="drop" id="hospFileDrop"><span class="ico"><span>&#128196;</span></span>
+      <div><b>Hospitals</b><small>CSV with name, lat, lon</small></div>
+      <input type="file" id="hospFile" accept=".csv"></label>
+      <label class="drop" id="tractsFileDrop"><span class="ico"><span>&#128196;</span></span>
+      <div><b>Census tracts</b><small>GeoJSON with a pop property</small></div>
+      <input type="file" id="tractsFile" accept=".geojson,.json"></label>
+    </section>
+
+    <section class="card">
+      <h3><i class="step">2</i> Settings</h3>
+      <label>Access radius <span class="badge"><span id="radiusVal">1.2</span> km</span>
+        <input type="range" id="radius" min="0.3" max="3" step="0.1" value="1.2">
+      </label>
+      <label class="check"><input type="checkbox" id="showTracts" checked> Show tracts</label>
+      <label class="check"><input type="checkbox" id="showCircles"> Show access circles around facilities</label>
+    </section>
+
+    <div id="results"></div>
+  </div>
+
+  <footer class="runbar">
+    <button id="runBtn" class="primary" disabled>Run analysis</button>
+    <div id="loadStatus" class="muted"></div>
+  </footer>
+</aside>
+
+<main>
+  <div id="map"></div>
+  <div class="legend-card">
+    <h4>Legend</h4>
+    <div><span style="background:#8e44ad"></span>Covered by both</div>
+    <div><span style="background:#2e86c1"></span>Schools only</div>
+    <div><span style="background:#e74c3c"></span>Hospitals only</div>
+    <div><span style="background:#f39c12"></span>Not covered</div>
+    <div><span style="background:transparent;border:2px solid green;border-radius:50%"></span>Proposed site</div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
+
+  const COLORS = { both: '#8e44ad', school: '#2e86c1', hospital: '#e74c3c', under: '#f39c12' };
+  const LABELS = { both: 'Covered by both', school: 'Schools only', hospital: 'Hospitals only', under: 'Not covered' };
+
+  let schools = [], hospitals = [], tracts = [];
+  let state = null; let tractsGJ = null;   // last analysis result
+
+  const map = L.map('map').setView([40.708, -74.0], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(map);
+
+  const layers = { tracts: L.layerGroup().addTo(map), facilities: L.layerGroup().addTo(map), proposed: L.layerGroup().addTo(map) };
+
+  // ---------- helpers ----------
+  function status(msg, isErr = false) {
+    const el = $('loadStatus');
+    el.textContent = msg;
+    el.className = isErr ? 'muted status-err' : 'muted';
+  }
+
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/);
+    const head = lines[0].split(',').map(h => h.trim().toLowerCase());
+    const iName = head.indexOf('name'), iLat = head.indexOf('lat'), iLon = head.indexOf('lon');
+    if (iLat < 0 || iLon < 0) throw new Error('The file must contain lat and lon columns');
+    const out = [];
+    for (const line of lines.slice(1)) {
+      const c = line.split(',');
+      const lat = parseFloat(c[iLat]), lon = parseFloat(c[iLon]);
+      if (isNaN(lat) || isNaN(lon)) continue;
+      out.push({ name: iName >= 0 ? (c[iName] || '').trim() : '', lat, lon });
+    }
+    return out;
+  }
+
+  function centroidOf(geom) {
+    let rings;
+    if (geom.type === 'Polygon') rings = [geom.coordinates[0]];
+    else if (geom.type === 'MultiPolygon') rings = geom.coordinates.map(p => p[0]);
+    else throw new Error('Geometry type must be Polygon or MultiPolygon');
+    let sx = 0, sy = 0, n = 0;
+    rings.forEach(r => r.forEach(([x, y]) => { sx += x; sy += y; n++; }));
+    return { lat: sy / n, lon: sx / n };
+  }
+
+  function parseTracts(geojson) {
+    return geojson.features.map((f, i) => {
+      const c = centroidOf(f.geometry);
+      f.properties = f.properties || {};
+      const id = f.properties.tract_id || ('T' + (i + 1));
+      f.properties.tract_id = id;
+      return { id, pop: Number(f.properties.pop) || 0, lat: c.lat, lon: c.lon, feature: f };
+    });
+  }
+
+  function readText(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(new Error('Could not read the file'));
+      r.readAsText(file);
+    });
+  }
+
+  function markDrop(id, text) {
+    const d = $(id + 'Drop'); if (!d) return;
+    d.classList.add('ok'); d.querySelector('small').textContent = text;
+  }
+
+  function checkReady() {
+    $('runBtn').disabled = !(schools.length && hospitals.length && tracts.length);
+  }
+
+  function showBase(geojson) {
+    layers.tracts.clearLayers();
+    const gj = L.geoJSON(geojson, { style: { color: '#999', weight: 0.5, fillColor: '#eee', fillOpacity: 0.3 } });
+    layers.tracts.addLayer(gj);
+    map.fitBounds(gj.getBounds());
+  }
+
+  // ---------- loading ----------
+  $('demoBtn').onclick = async () => {
+    try {
+      const r = await fetch('/api/data');
+      const d = await r.json();
+      schools = d.schools; hospitals = d.hospitals;
+      tractsGJ = d.tracts; tracts = parseTracts(d.tracts);
+      showBase(d.tracts);
+      markDrop('schoolsFile', 'Project data: ' + schools.length + ' schools');
+      markDrop('hospFile', 'Project data: ' + hospitals.length + ' hospitals');
+      markDrop('tractsFile', 'Project data: ' + tracts.length + ' tracts');
+      status(`Project data: ${schools.length} schools, ${hospitals.length} hospitals, ${tracts.length} tracts`);
+    } catch (err) { status('Could not connect to the server', true); }
+    checkReady();
+  };
+
+  $('schoolsFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { schools = parseCSV(await readText(f)); markDrop('schoolsFile', f.name + ' (' + schools.length + ')'); status(`Schools: ${schools.length}`); }
+    catch (err) { status(err.message, true); }
+    checkReady();
+  };
+
+  $('hospFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { hospitals = parseCSV(await readText(f)); markDrop('hospFile', f.name + ' (' + hospitals.length + ')'); status(`Hospitals: ${hospitals.length}`); }
+    catch (err) { status(err.message, true); }
+    checkReady();
+  };
+
+  $('tractsFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const gj = JSON.parse(await readText(f));
+      tractsGJ = gj; tracts = parseTracts(gj);
+      showBase(gj);
+      markDrop('tractsFile', f.name + ' (' + tracts.length + ')');
+      const withPop = tracts.filter(t => t.pop > 0).length;
+      status(`Tracts: ${tracts.length} (with population: ${withPop})`);
+      if (!withPop) status('Warning: no pop property in the file', true);
+    } catch (err) { status(err.message, true); }
+    checkReady();
+  };
+
+  // ---------- settings ----------
+  $('radius').oninput = e => { $('radiusVal').textContent = Number(e.target.value).toFixed(1); };
+  $('showTracts').onchange = e => e.target.checked ? map.addLayer(layers.tracts) : map.removeLayer(layers.tracts);
+  $('showCircles').onchange = () => { if (state) drawMap(); };
+
+  // ---------- analysis ----------
+  async function runAnalysis() {
+    const radius_m = parseFloat($('radius').value) * 1000;
+    const r = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ schools, hospitals, tracts: tractsGJ, radius_m })
+    });
+    const res = await r.json();
+    if (!r.ok) throw new Error(res.error || 'Server error');
+    const sm = res.summary;
+    tracts = res.tracts.features.map(f => ({
+      id: f.properties.tract_id, pop: f.properties.pop,
+      sch: f.properties.school_cov, hos: f.properties.hosp_cov, feature: f
+    }));
+    state = {
+      R: radius_m, total: sm.total_population, tractsCount: sm.tracts,
+      underPop: sm.underserved_population, underCount: sm.underserved_tracts,
+      best: res.proposed || null, bestScore: sm.proposed_site_new_covered_pop,
+      pct: { sch: sm.coverage_pct_schools, hos: sm.coverage_pct_hospitals,
+             any: sm.coverage_pct_any, both: sm.coverage_pct_both }
+    };
+    drawMap();
+    showResults();
+  }
+
+  $('runBtn').onclick = async () => {
+    const btn = $('runBtn');
+    btn.disabled = true; btn.classList.add('loading'); btn.textContent = 'Running';
+    status('Running analysis...');
+    try { await runAnalysis(); status('Analysis completed by analysis.py'); }
+    catch (err) { status(err.message, true); }
+    btn.classList.remove('loading'); btn.textContent = 'Run analysis'; checkReady();
+  };
+
+  // ---------- drawing ----------
+  function drawMap() {
+    const { R, best, bestScore } = state;
+    layers.tracts.clearLayers();
+    layers.facilities.clearLayers();
+    layers.proposed.clearLayers();
+
+    const gj = L.geoJSON({ type: 'FeatureCollection', features: tracts.map(t => t.feature) }, {
+      style: f => ({ color: '#555', weight: 0.5, fillColor: COLORS[f.properties.status], fillOpacity: 0.45 }),
+      onEachFeature: (f, layer) => layer.bindPopup(
+        `<b>${f.properties.tract_id}</b><br>Population: ${fmt(f.properties.pop || 0)}<br>Status: ${LABELS[f.properties.status]}`
+      )
+    });
+    layers.tracts.addLayer(gj);
+    if (!$('showTracts').checked) map.removeLayer(layers.tracts);
+
+    const showCircles = $('showCircles').checked;
+    schools.forEach(s => {
+      if (showCircles) L.circle([s.lat, s.lon], { radius: R, color: '#2e86c1', weight: 1, fillOpacity: 0.04 }).addTo(layers.facilities);
+      L.circleMarker([s.lat, s.lon], { radius: 4, color: '#1f4e79', fillColor: '#2e86c1', fillOpacity: 1, weight: 1 })
+        .bindTooltip(s.name || 'School').addTo(layers.facilities);
+    });
+    hospitals.forEach(h => {
+      if (showCircles) L.circle([h.lat, h.lon], { radius: R, color: '#e74c3c', weight: 1, fillOpacity: 0.04 }).addTo(layers.facilities);
+      L.circleMarker([h.lat, h.lon], { radius: 6, color: '#7b241c', fillColor: '#e74c3c', fillOpacity: 1, weight: 1 })
+        .bindTooltip(h.name || 'Hospital').addTo(layers.facilities);
+    });
+
+    if (best) {
+      L.circle([best.lat, best.lon], { radius: R, color: 'green', weight: 2, fillOpacity: 0.08 }).addTo(layers.proposed);
+      L.marker([best.lat, best.lon], {
+        icon: L.divIcon({ className: '', html: '<div class="star">★</div>', iconSize: [30, 30], iconAnchor: [15, 15] })
+      }).bindPopup(`Proposed site<br>Covers ${fmt(bestScore)} additional residents`).addTo(layers.proposed);
+    }
+  }
+
+  function showResults() {
+    const { total, underPop, underCount, tractsCount, best, bestScore, pct } = state;
+    const bars = [
+      ['Schools', pct.sch, COLORS.school], ['Hospitals', pct.hos, COLORS.hospital], ['Any service', pct.any, '#16a085'], ['Both', pct.both, COLORS.both]
+    ].map(([label, v, c]) => `
+      <div class="bar"><span>${label}</span>
+        <div class="track"><div style="width:${v.toFixed(1)}%;background:${c}"></div></div>
+        <b>${v.toFixed(1)}%</b></div>`).join('');
+
+    $('results').innerHTML = `
+      <section class="card">
+        <h3><i class="step">3</i> Results</h3>
+        <div class="kpis">
+          <div class="kpi"><b>${fmt(total)}</b><span>Total population</span></div>
+          <div class="kpi"><b>${schools.length} / ${hospitals.length}</b><span>Schools / Hospitals</span></div>
+          <div class="kpi warn"><b>${fmt(underPop)}</b><span>Uncovered residents</span></div>
+          <div class="kpi warn"><b>${underCount} of ${tractsCount}</b><span>Uncovered tracts</span></div>
+        </div>
+      </section>
+      <section class="card"><h3>Coverage rate</h3>${bars}</section>
+      <section class="card">
+        <h3>Proposed site</h3>
+        ${best
+          ? `<p style="font-size:0.92rem;margin:0 0 6px">Coordinates: ${best.lat.toFixed(5)}, ${best.lon.toFixed(5)}<br>
+             Covers <b>${fmt(bestScore)}</b> uncovered residents within a ${(state.R / 1000).toFixed(1)} km circle.</p>`
+          : '<p style="font-size:0.92rem;margin:0">All tracts are covered; no site proposed.</p>'}
+        <button id="csvBtn" class="ghost">Download results CSV</button>
+      </section>`;
+
+    $('csvBtn').onclick = () => {
+      const rows = [['tract_id', 'pop', 'school_cov', 'hosp_cov', 'any_cov', 'status']];
+      tracts.forEach(t => rows.push([t.id, t.pop, t.sch, t.hos, (t.sch || t.hos), t.feature.properties.status]));
+      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'coverage_by_tract.csv';
+      a.click();
+    };
+  }
+})();
+</script>
+</body>
+</html>

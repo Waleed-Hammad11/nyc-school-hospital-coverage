@@ -1,0 +1,42 @@
+{
+  "method": "walking distance along streets <= 1200 m (+100 m)",
+  "walk_radius_m": 1200,
+  "access_buffer_m": 100,
+  "total_population": 8804190,
+  "tracts": 2324,
+  "schools": 2403,
+  "hospitals": 88,
+  "coverage_pct_schools": 94.01,
+  "coverage_pct_hospitals": 35.03,
+  "coverage_pct_any": 94.04,
+  "coverage_pct_both": 34.99,
+  "underserved_tracts": 189,
+  "underserved_population": 524401,
+  "straight_line_check": {
+    "coverage_pct_schools": 99.89,
+    "coverage_pct_hospitals": 45.48,
+    "coverage_pct_any": 99.89,
+    "underserved_tracts": 20,
+    "underserved_population": 9627
+  },
+  "cleaning": {
+    "schools_before": 3391,
+    "schools_after": 2403,
+    "hospitals_before": 116,
+    "hospitals_after": 88,
+    "tracts": 2324,
+    "road_segments": 94739
+  },
+  "loaded": {
+    "schools": 3391,
+    "hospitals": 116,
+    "tracts": 2324,
+    "road_segments": 94739
+  },
+  "proposed_site_tract": "36085015100",
+  "proposed_site_new_covered_pop": 7407,
+  "proposed_site_lat_lon": [
+    40.619525,
+    -74.127597
+  ]
+}
