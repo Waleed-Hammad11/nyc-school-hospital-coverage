@@ -20,6 +20,10 @@ having access to a school and **35.03%** as having access to a hospital. An esti
 **524,401 residents** live in tracts with access to neither service. The
 highest-scoring [candidate site](#proposed-site) is on Staten Island.
 
+**[QGIS in Practice — 15-page research report (PDF)](docs/qgis-research-report.pdf)**
+explains the QGIS interface, shows how to load and select project data, and walks
+through the New York City analysis with screenshots, results, and references.
+
 ---
 
 ## Table of contents
@@ -65,6 +69,7 @@ coverage estimates.
 .
 ├── README.md
 ├── data/                       # exact input files used for the published run
+├── docs/                       # illustrated QGIS research report
 ├── outputs/qgis/               # QGIS project, GeoPackage, maps, and network results
 ├── screenshots/
 │   ├── qgis/                   # captures from the loaded QGIS project
@@ -228,7 +233,7 @@ and `36085019700` (1,958). That is **7,407 residents**, about **1.41%** of the
 city's population classified as underserved. This is the best result among the 40
 candidates tested, and the coordinates mark a tract centroid for further review.
 
-[Read the PDF report](outputs/qgis/report.pdf) ·
+[Read the results summary PDF](outputs/qgis/report.pdf) ·
 [Download the results JSON](outputs/qgis/summary.json) ·
 [View the network tract table](outputs/qgis/coverage_by_tract.csv) ·
 [Open the GeoPackage](outputs/qgis/coverage_analysis.gpkg)
