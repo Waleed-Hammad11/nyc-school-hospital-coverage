@@ -20,9 +20,10 @@ having access to a school and **35.03%** as having access to a hospital. An esti
 **524,401 residents** live in tracts with access to neither service. The
 highest-scoring [candidate site](#proposed-site) is on Staten Island.
 
-**[Complete QGIS project documentation — 30 pages (PDF)](docs/qgis-project-documentation.pdf)**
-covers data provenance, the manual QGIS workflow with screenshots and menu paths,
-the PyQGIS implementation, map production, and validation of the published results.
+**[GIS Documentation — revised edition, 43 pages (PDF)](docs/qgis-project-documentation.pdf)**
+explains the source datasets and feature fields, spatial operations, network
+connectivity, and the straight-line control. It includes QGIS screenshots,
+PyQGIS examples, and the scored comparison of all 40 candidate sites.
 The [15-page research report](docs/qgis-research-report.pdf) gives a shorter overview.
 
 ---
