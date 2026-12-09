@@ -20,9 +20,10 @@ having access to a school and **35.03%** as having access to a hospital. An esti
 **524,401 residents** live in tracts with access to neither service. The
 highest-scoring [candidate site](#proposed-site) is on Staten Island.
 
-**[QGIS in Practice — 15-page research report (PDF)](docs/qgis-research-report.pdf)**
-explains the QGIS interface, shows how to load and select project data, and walks
-through the New York City analysis with screenshots, results, and references.
+**[Complete QGIS project documentation — 30 pages (PDF)](docs/qgis-project-documentation.pdf)**
+covers data provenance, the manual QGIS workflow with screenshots and menu paths,
+the PyQGIS implementation, map production, and validation of the published results.
+The [15-page research report](docs/qgis-research-report.pdf) gives a shorter overview.
 
 ---
 
@@ -69,7 +70,7 @@ coverage estimates.
 .
 ├── README.md
 ├── data/                       # exact input files used for the published run
-├── docs/                       # illustrated QGIS research report
+├── docs/                       # complete QGIS documentation and research report
 ├── outputs/qgis/               # QGIS project, GeoPackage, maps, and network results
 ├── screenshots/
 │   ├── qgis/                   # captures from the loaded QGIS project
